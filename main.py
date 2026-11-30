@@ -103,6 +103,51 @@ def diag(x, y, n, dx, dy, c):
         px(x + i * dx + 1, y + i * dy, c)
 
 
+def halftone(x, y, w, h, c, step=6):
+    """Dot-shade gradient: sparse small dots up top, denser and bigger low."""
+    yy = y
+    row = 0
+    while yy < y + h:
+        frac = (yy - y) / max(1, h)
+        r = 1 if frac < 0.55 else 2
+        xx = x + (step // 2 if row % 2 else 0)
+        while xx < x + w:
+            if (row * 7 + xx // step) % (3 if frac < 0.35 else 2) == 0:
+                circle(xx, yy, r, c)
+            xx += step
+        yy += step
+        row += 1
+
+
+def grain(x, y, w, h, c):
+    """Very light paper grain for text areas."""
+    yy = y
+    row = 0
+    while yy < y + h:
+        xx = x + (5 if row % 2 else 0)
+        while xx < x + w:
+            if (xx * 3 + yy * 7) % 29 == 0:
+                px(xx, yy, c)
+            xx += 11
+        yy += 7
+        row += 1
+
+
+def speckle(x, y, w, h, dark, light, mod=19):
+    """Deterministic two-tone print speckle: the dot-shade print texture."""
+    for yy in range(y, y + h):
+        for xx in range(x, x + w):
+            hv = ((xx * 73856093) ^ (yy * 19349663)) % mod
+            if hv == 0:
+                px(xx, yy, dark)
+            elif hv == 7:
+                px(xx, yy, light)
+
+
+def horizon(x, y, w, hy, c):
+    hline(x, y + hy, w, c, 2)
+
+
 # 5x7 bitmap font, rows as 5-bit numbers
 FONT = {
     "A": (14, 17, 17, 31, 17, 17, 17), "B": (30, 17, 17, 30, 17, 17, 30),
@@ -213,11 +258,19 @@ def save_png(path):
 def scene_ballot(x, y, w, h):
     rect(x, y, w, h, (198, 60, 60))
     dots(x, y, w, h // 2, (226, 120, 120), 9, 1)
+    halftone(x, y + h // 3, w, h * 2 // 3, (168, 44, 44))
+    # bunting across the top
+    for bx2 in range(x + 6, x + w - 10, 18):
+        tri(bx2 + 7, y + 2, 6, GOLD if (bx2 // 18) % 2 else PAPER)
+        diag(bx2, y + 2, 6, 2, 1, PAPER)
     rect(x, y + h - 18, w, 18, (120, 30, 34))
-    # crowd silhouettes
+    # crowd silhouettes, two rows deep
     for i, cx in enumerate(range(x + 14, x + w - 8, 22)):
         circle(cx, y + h - 26, 5, NAVY)
         rect(cx - 5, y + h - 21, 10, 12, NAVY)
+    for cx in range(x + 24, x + w - 14, 30):
+        circle(cx, y + h - 20, 4, (10, 20, 44))
+        rect(cx - 4, y + h - 16, 8, 8, (10, 20, 44))
     # ballot box with label band
     bx, by = x + w // 2 - 30, y + 24
     rect(bx, by, 60, 34, PAPER)
@@ -233,6 +286,14 @@ def scene_sea_ship(x, y, w, h):
     dots(x, y, w, h // 2, WHITE, 10, 1)
     rect(x, y + h - 26, w, 26, SEA)
     dots(x, y + h - 24, w, 22, (140, 190, 230), 8, 1)
+    halftone(x, y + h - 26, w, 26, (44, 92, 140), 5)
+    # clouds, three puffs
+    for cx2, cy2 in ((x + 30, y + 10), (x + 52, y + 13), (x + 120, y + 8)):
+        circle(cx2, cy2, 6, WHITE)
+        circle(cx2 + 8, cy2 + 2, 4, WHITE)
+    # distant second ship on the horizon
+    rect(x + w - 52, y + h - 34, 26, 5, (70, 76, 84))
+    rect(x + w - 40, y + h - 40, 8, 6, (90, 96, 104))
     # tanker hull, mid and fore layers
     hx, hy = x + 16, y + h - 38
     rect(hx, hy, w - 32, 12, (52, 52, 58))
@@ -251,10 +312,15 @@ def scene_drones(x, y, w, h):
     dots(x, y, w, h, (110, 130, 180), 9, 1)
     rect(x, y + h - 14, w, 14, (24, 28, 40))
     for cx, cy in ((x + 24, y + 14), (x + 62, y + 24), (x + 104, y + 12),
-                   (x + 140, y + 26), (x + 84, y + 40)):
+                   (x + 140, y + 26), (x + 84, y + 40), (x + 44, y + 34),
+                   (x + 124, y + 38), (x + 152, y + 8)):
         rect(cx - 7, cy - 2, 14, 4, GOLD)
         rect(cx - 2, cy - 6, 4, 12, GOLD)
         circle(cx, cy, 2, RED)
+    # searchlight beams from the rooftops
+    diag(x + 20, y + h - 30, 14, 2, -2, (200, 210, 235))
+    diag(x + w - 30, y + h - 34, 12, -2, -2, (200, 210, 235))
+    halftone(x, y + h - 20, w, 12, (70, 84, 130), 5)
     # ruined rooftops
     rect(x + 8, y + h - 30, 30, 16, (90, 84, 78))
     rect(x + w - 44, y + h - 34, 34, 20, (90, 84, 78))
@@ -271,6 +337,12 @@ def scene_troops(x, y, w, h):
         circle(cx, y + h - 34, 5, GREEN)
         rect(cx - 5, y + h - 29, 10, 14, GREEN)
         rect(cx + 5, y + h - 26, 10, 3, INK)
+    # kit bags at their feet + a second flag
+    for cx in range(x + 22, x + w - 30, 26):
+        rect(cx - 3, y + h - 15, 7, 6, (52, 84, 40))
+    vline(x + w - 34, y + 6, 16, INK, 1)
+    rect(x + w - 34, y + 6, 11, 7, (200, 40, 40))
+    halftone(x, y + h - 18, w, 10, (160, 128, 84), 5)
     rect(x + 8, y + 8, 30, 18, GREEN)
     circle(x + 19, y + 17, 5, WHITE)
 
@@ -286,6 +358,11 @@ def scene_gaza(x, y, w, h):
     # flag pole + aid truck
     vline(x + w - 20, y + 8, 34, INK, 2)
     rect(x + w - 20, y + 8, 16, 10, WHITE)
+    circle(x + w - 44, y + 12, 6, GOLD)
+    # water jars in front of the tents
+    for jx in range(x + 60, x + w - 40, 18):
+        rect(jx, y + h - 22, 6, 8, ORANGE)
+    halftone(x, y + h - 16, w, 9, (178, 152, 108), 5)
     rect(x + 10, y + h - 48, 30, 12, WHITE)
     frame(x + 10, y + h - 48, 30, 12, RED, 1)
     draw_text(x + 14, y + h - 45, "AID", RED, 1)
@@ -302,6 +379,11 @@ def scene_talks(x, y, w, h):
     rect(x + w - 38, y + 30, 16, 20, GOLD)
     rect(x + w // 2 - 22, y + h - 30, 44, 8, BROWN)
     draw_text(x + w // 2 - 18, y + 8, "NO DEAL", WHITE, 1)
+    # window lights behind them + paper stacks on the table
+    for wx in range(x + 8, x + w - 8, 16):
+        rect(wx, y + 6, 5, 5, (240, 210, 120))
+    rect(x + w // 2 - 16, y + h - 36, 12, 6, PAPER)
+    rect(x + w // 2 + 6, y + h - 35, 10, 5, PAPER)
 
 
 def scene_jets(x, y, w, h):
@@ -313,6 +395,12 @@ def scene_jets(x, y, w, h):
         rect(jx - 12, jy + 8, 24, 4, INK)
     circle(x + 30, y + h - 30, 6, ORANGE)
     circle(x + w - 36, y + h - 36, 8, RED)
+    # smoke plumes rising in dot-shade
+    for sx, sy in ((x + 30, y + h - 44), (x + w - 36, y + h - 52)):
+        circle(sx, sy, 5, (200, 200, 200))
+        circle(sx + 4, sy - 8, 7, (214, 214, 214))
+        circle(sx + 9, sy - 16, 9, (228, 228, 228))
+    halftone(x, y + h - 18, w, 10, (96, 106, 120), 5)
     rect(x + 8, y + h - 34, 22, 18, (96, 92, 84))
     rect(x + w - 60, y + h - 30, 26, 14, (96, 92, 84))
 
@@ -327,6 +415,11 @@ def scene_school(x, y, w, h):
     for dx, dy, r in ((120, 18, 9), (138, 30, 12), (112, 36, 7), (150, 14, 6)):
         circle(x + dx, y + dy, r, (226, 214, 190))
     dots(x, y, w, h, WHITE, 13, 1)
+    # two trees flanking the school + fallen bricks
+    circle(x + w - 18, y + 22, 8, GREEN)
+    rect(x + w - 20, y + 28, 4, 14, BROWN)
+    for bx3 in range(x + 90, x + w - 30, 12):
+        rect(bx3, y + h - 20, 7, 4, (150, 60, 50))
 
 
 def scene_island_vote(x, y, w, h):
@@ -339,6 +432,11 @@ def scene_island_vote(x, y, w, h):
     frame(x + w // 2 - 24, y + 12, 48, 16, RED, 1)
     draw_text(x + w // 2 - 19, y + 17, "TAIPEI", RED, 1)
     circle(x + 22, y + 14, 6, GOLD)
+    # two small boats with sails on the water
+    for bx4 in (x + 18, x + w - 34):
+        rect(bx4, y + h - 16, 16, 4, BROWN)
+        tri(bx4 + 8, y + h - 30, 7, WHITE)
+    halftone(x, y + h - 14, w, 8, (44, 92, 140), 5)
 
 
 def scene_court(x, y, w, h):
@@ -349,6 +447,9 @@ def scene_court(x, y, w, h):
         rect(cx, y + 16, 10, 34, PAPER)
     rect(x + 6, y + 8, w - 12, 8, GOLD)
     rect(x + 6, y + h - 14, w - 12, 8, GOLD)
+    # steps up to the bench + gavel block
+    rect(x + 20, y + h - 22, w - 40, 4, (150, 140, 160))
+    rect(x + 30, y + h - 26, w - 60, 4, (170, 160, 180))
     draw_text(x + w // 2 - 12, y + 24, "ICC", NAVY, 2)
 
 
@@ -365,6 +466,11 @@ def scene_ebola(x, y, w, h):
     for cx, cy in ((120, 16), (142, 34), (110, 44)):
         circle(cx, cy, 6, PURPLE)
         circle(cx, cy, 2, WHITE)
+    # second smaller tent + supply crates
+    tri(x + 118, y + 26, 16, (30, 90, 90))
+    rect(x + 104, y + 42, 30, 12, WHITE)
+    rect(x + 128, y + h - 14, 12, 8, BROWN)
+    rect(x + 142, y + h - 12, 10, 6, BROWN)
 
 
 def scene_quake(x, y, w, h):
@@ -380,6 +486,11 @@ def scene_quake(x, y, w, h):
         rect(x + 84 + (i % 2) * 4, y + 16 + i * 3, 24, 30, (170, 164, 150))
     draw_text(x + 112, y + 10, "5.0", RED, 2)
     dots(x, y, w, 12, WHITE, 10, 1)
+    # rubble pile + a tilted street sign
+    for rx2 in range(x + 96, x + w - 16, 10):
+        rect(rx2, y + h - 20, 8, 5, (140, 132, 118))
+    vline(x + 130, y + 20, 18, INK, 2)
+    rect(x + 122, y + 14, 20, 8, RED)
 
 
 def scene_measles(x, y, w, h):
@@ -398,6 +509,12 @@ def scene_measles(x, y, w, h):
         for i in range(n):
             px(x + ax + (bx - ax) * i // n, y + ay + (by - ay) * i // n, RED)
             px(x + ax + (bx - ax) * i // n, y + ay + (by - ay) * i // n + 1, RED)
+    # chart axes + three child figures holding hands
+    vline(x + 82, y + 6, 48, GREY, 1)
+    hline(x + 82, y + 54, 76, GREY, 1)
+    for cx3 in range(x + 18, x + 66, 20):
+        circle(cx3, y + h - 22, 4, NAVY2)
+        rect(cx3 - 4, y + h - 18, 8, 10, NAVY2)
 
 
 SCENES = {
@@ -536,8 +653,12 @@ def status_colour(st):
 
 def draw_lead(x, y, w, h, st):
     rect(x, y, w, h, PAPER)
+    grain(x + 4, y + 110, w - 8, h - 122, LGREY)
+    speckle(x + 4, y + 110, w - 8, h - 122, LGREY, WHITE, 29)
     frame(x, y, w, h, NAVY, 2)
     SCENES[st["scene"]](x + 3, y + 3, w - 6, 104)
+    halftone(x + 3, y + 58, w - 6, 28, (26, 30, 44), 6)
+    speckle(x + 3, y + 3, w - 6, 84, (96, 96, 100), (208, 208, 200), 21)
     # integrated label band over scene foot
     rect(x + 3, y + 88, w - 6, 19, NAVY)
     draw_text(x + 9, y + 94, "%d  %s" % (st["n"], st["place"]), WHITE, 1)
@@ -550,8 +671,12 @@ def draw_lead(x, y, w, h, st):
 
 def draw_panel(x, y, w, h, st):
     rect(x, y, w, h, PAPER)
+    grain(x + 3, y + 60, w - 6, h - 72, LGREY)
+    speckle(x + 3, y + 60, w - 6, h - 72, LGREY, WHITE, 29)
     frame(x, y, w, h, NAVY, 1)
     SCENES[st["scene"]](x + 2, y + 2, w - 4, 56)
+    halftone(x + 2, y + 30, w - 4, 13, (26, 30, 44), 6)
+    speckle(x + 2, y + 2, w - 4, 42, (96, 96, 100), (208, 208, 200), 21)
     rect(x + 2, y + 44, w - 4, 14, NAVY)
     draw_text(x + 6, y + 48, "%d %s" % (st["n"], st["place"]), WHITE, 1)
     yy = draw_wrap(x + 6, y + 63, st["head"], INK, 1, 31, 9, 4)
@@ -575,7 +700,9 @@ def draw_map(x, y, w, h):
     ]
     for fx, fy, fw, fh in land:
         dots(x + int(fx * w), y + 20 + int(fy * (h - 24)),
-             int(fw * w), int(fh * (h - 24)), (96, 130, 96), 6, 1)
+             int(fw * w), int(fh * (h - 24)), (96, 130, 96), 5, 1)
+    dots(x + 6, y + 24, w - 12, h - 30, (196, 210, 220), 13, 1)
+    speckle(x + 3, y + 22, w - 6, h - 26, (120, 140, 150), (250, 252, 252), 23)
     for num, fx, fy in PINS:
         cx = x + int(fx * w)
         cy = y + 20 + int(fy * (h - 24))
@@ -621,6 +748,7 @@ def build():
     draw_map(12, by, 300, 218)
     ax = 320
     rect(ax, by, 400, 218, PAPER)
+    speckle(ax + 3, by + 3, 394, 212, LGREY, WHITE, 29)
     frame(ax, by, 400, 218, NAVY, 2)
     draw_text(ax + 8, by + 7, "ALSO ON SUNDAY 29 NOVEMBER (14-33)", NAVY, 1)
     yy = by + 20
